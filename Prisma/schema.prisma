@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL") // defined in .env
+}
+
+model User {
+  id              Int              @id @default(autoincrement())
+  name            String
+  email           String           @unique
+  phone           String           @unique
+  password        String
+  trustedContacts TrustedContact[] 
+  insurance       Insurance?       
+  subscription    Subscription?    
+  rides           Ride[]           
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model TrustedContact {
+  id      Int   @id @default(autoincrement())
+  name    String
+  phone   String
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  Int
+}
+
+model Insurance {
+  id        Int      @id @default(autoincrement())
+  provider  String
+  policyNo  String   @unique
+  startDate DateTime
+  endDate   DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int      @unique
+}
+
+model Subscription {
+  id        Int      @id @default(autoincrement())
+  plan      String
+  isActive  Boolean  @default(true)
+  startDate DateTime
+  endDate   DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int      @unique
+}
+
+model Ride {
+  id          Int        @id @default(autoincrement())
+  pickup      String
+  destination String
+  status      RideStatus @default(PENDING)
+  startTime   DateTime?
+  endTime     DateTime?
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model DriverRating {
+  id        Int      @id @default(autoincrement())
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  rideId    Int
+  driver    User     @relation("DriverRatings", fields: [driverId], references: [id])
+  driverId  Int
+  user      User     @relation("UserRatings", fields: [userId], references: [id])
+  userId    Int
+  score     Int      @default(5) // 1 to 5 stars
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+
+enum RideStatus {
+  PENDING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+}
