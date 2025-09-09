@@ -13,10 +13,12 @@ model User {
   email           String           @unique
   phone           String           @unique
   password        String
-  trustedContacts TrustedContact[] 
-  insurance       Insurance?       
-  subscription    Subscription?    
-  rides           Ride[]           
+  trustedContacts TrustedContact[]
+  insurance       Insurance?
+  subscription    Subscription?
+  rides           Ride[]
+  driverRatings   DriverRating[]   @relation("DriverRatings") // ratings received as driver
+  userRatings     DriverRating[]   @relation("UserRatings")   // ratings given to drivers
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -50,16 +52,17 @@ model Subscription {
 }
 
 model Ride {
-  id          Int        @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   pickup      String
   destination String
-  status      RideStatus @default(PENDING)
+  status      RideStatus     @default(PENDING)
   startTime   DateTime?
   endTime     DateTime?
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      Int
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  ratings     DriverRating[] // ratings linked to this ride
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 }
 
 model DriverRating {
@@ -75,12 +78,9 @@ model DriverRating {
   createdAt DateTime @default(now())
 }
 
-
 enum RideStatus {
   PENDING
   ONGOING
   COMPLETED
   CANCELLED
-}
-
 }
