@@ -96,7 +96,7 @@ app.delete("/users/:id", async (req, res) => {
   try {
     await prisma.user.delete({
       where: { id: Number(req.params.id) },
-    });
+    }); n 
 
     res.json({ message: "User deleted successfully" });
   } catch (error) {
