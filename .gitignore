@@ -1,24 +1,38 @@
-# Logs
-logs
+﻿# Node / build
+node_modules/
+dist/
+build/
+
+# env files / secrets
+.env
+.env.*
+.env.local
+.env.test
+
+# OS / editor
+.DS_Store
+Thumbs.db
 *.log
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# Prisma / DB
+/prisma/dev.db
+/prisma/migrations/
+
+# other
+coverage/
+coverage-final.json
+*.tgz
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+*.sqlite
+*.pem
+*.key
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+# local keys (if any accidentally in project)
+rideguard
+rideguard.pub
