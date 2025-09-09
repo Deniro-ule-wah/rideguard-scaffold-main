@@ -1,9 +1,8 @@
 const express = require("express");
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("./db"); // clean separation
 require("dotenv").config();
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 4000;
 
 app.use(express.json());
@@ -96,12 +95,45 @@ app.delete("/users/:id", async (req, res) => {
   try {
     await prisma.user.delete({
       where: { id: Number(req.params.id) },
-    }); n 
+    });
 
     res.json({ message: "User deleted successfully" });
   } catch (error) {
     console.error("❌ Error deleting user:", error);
     res.status(500).json({ error: "Failed to delete user" });
+  }
+});
+
+/**
+ * Ratings Routes
+ */
+// Submit a rating (only for registered users)
+app.post("/ratings", async (req, res) => {
+  try {
+    const { rideId, driverId, userId, score, comment } = req.body;
+    const rating = await prisma.driverRating.create({
+      data: { rideId, driverId, userId, score, comment },
+    });
+    res.json(rating);
+  } catch (error) {
+    console.error("❌ Error submitting rating:", error);
+    res.status(500).json({ error: "Failed to submit rating" });
+  }
+});
+
+// Get all ratings for a driver + average score
+app.get("/drivers/:id/ratings", async (req, res) => {
+  try {
+    const driverId = parseInt(req.params.id);
+    const ratings = await prisma.driverRating.findMany({
+      where: { driverId },
+    });
+    const avgScore =
+      ratings.reduce((acc, r) => acc + r.score, 0) / (ratings.length || 1);
+    res.json({ ratings, averageScore: avgScore });
+  } catch (error) {
+    console.error("❌ Error fetching driver ratings:", error);
+    res.status(500).json({ error: "Failed to fetch driver ratings" });
   }
 });
 
@@ -112,23 +144,4 @@ app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
 });
 
-// Submit a rating (only for registered users)
-app.post("/ratings", async (req, res) => {
-  const { rideId, driverId, userId, score, comment } = req.body;
-  const rating = await prisma.driverRating.create({
-    data: { rideId, driverId, userId, score, comment },
-  });
-  res.json(rating);
-});
-
-// Get all ratings for a driver + average score
-app.get("/drivers/:id/ratings", async (req, res) => {
-  const driverId = parseInt(req.params.id);
-  const ratings = await prisma.driverRating.findMany({
-    where: { driverId },
-  });
-  const avgScore =
-    ratings.reduce((acc, r) => acc + r.score, 0) / (ratings.length || 1);
-  res.json({ ratings, averageScore: avgScore });
-});
 
