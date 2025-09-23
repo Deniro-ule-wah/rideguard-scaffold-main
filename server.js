@@ -1,185 +1,137 @@
 // server.js
 import express from "express";
-import dotenv from "dotenv";
-import prisma from "./db.js"; // Prisma client (ESM import)
-
-dotenv.config();
+import cors from "cors";
+import bodyParser from "body-parser";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { PrismaClient } from "@prisma/client";
 
 const app = express();
+const prisma = new PrismaClient();
+
+// Middleware
+app.use(cors());
+app.use(bodyParser.json());
+
+// Environment variables
 const PORT = process.env.PORT || 4000;
+const JWT_SECRET = process.env.JWT_SECRET || "supersecret"; // Replace in production
 
-app.use(express.json());
-
-/**
- * Health Check Route
- */
-app.get("/", (req, res) => {
-  res.send("🚀 RideGuard server is running...");
-});
-
-/**
- * ===============================
- * USERS ROUTES
- * ===============================
- */
-
-// Get All Users
-app.get("/users", async (req, res) => {
-  try {
-    const users = await prisma.user.findMany();
-    res.json(users);
-  } catch (error) {
-    console.error("❌ Error fetching users:", error);
-    res.status(500).json({ error: "Failed to fetch users" });
-  }
-});
-
-// Create New User
-app.post("/users", async (req, res) => {
-  try {
-    const { email, name } = req.body;
-
-    if (!email || !name) {
-      return res.status(400).json({ error: "Name and email are required" });
-    }
-
-    const newUser = await prisma.user.create({
-      data: { email, name },
-    });
-
-    res.status(201).json(newUser);
-  } catch (error) {
-    console.error("❌ Error creating user:", error);
-    res.status(500).json({ error: "Failed to create user" });
-  }
-});
-
-// Alias for Signup (frontend can POST /signup)
+// ✅ Signup endpoint
 app.post("/signup", async (req, res) => {
   try {
-    const { email, name } = req.body;
+    const { name, email, password } = req.body;
 
-    if (!email || !name) {
-      return res.status(400).json({ error: "Name and email are required" });
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: "All fields are required" });
     }
 
-    // Prevent duplicate signup
+    // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
-
     if (existingUser) {
       return res.status(400).json({ error: "Email already registered" });
     }
 
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Save user
     const newUser = await prisma.user.create({
-      data: { email, name },
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+      },
     });
 
-    res.status(201).json(newUser);
-  } catch (error) {
-    console.error("❌ Error during signup:", error);
-    res.status(500).json({ error: "Signup failed" });
+    // Create token
+    const token = jwt.sign({ userId: newUser.id }, JWT_SECRET, {
+      expiresIn: "7d",
+    });
+
+    res.status(201).json({
+      message: "User registered successfully",
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+      },
+      token,
+    });
+  } catch (err) {
+    console.error("Signup error:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// Get User by ID
-app.get("/users/:id", async (req, res) => {
+// ✅ Login endpoint
+app.post("/login", async (req, res) => {
   try {
+    const { email, password } = req.body;
+
+    // Validate
+    if (!email || !password) {
+      return res.status(400).json({ error: "Email and password are required" });
+    }
+
+    // Find user
     const user = await prisma.user.findUnique({
-      where: { id: Number(req.params.id) },
+      where: { email },
+    });
+    if (!user) {
+      return res.status(400).json({ error: "Invalid credentials" });
+    }
+
+    // Compare password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ error: "Invalid credentials" });
+    }
+
+    // Create token
+    const token = jwt.sign({ userId: user.id }, JWT_SECRET, {
+      expiresIn: "7d",
     });
 
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
+    res.json({
+      message: "Login successful",
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      },
+      token,
+    });
+  } catch (err) {
+    console.error("Login error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ✅ Protected test route
+app.get("/me", async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return res.status(401).json({ error: "Unauthorized" });
+
+    const token = authHeader.split(" ")[1];
+    const decoded = jwt.verify(token, JWT_SECRET);
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, name: true, email: true },
+    });
 
     res.json(user);
-  } catch (error) {
-    console.error("❌ Error fetching user:", error);
-    res.status(500).json({ error: "Failed to fetch user" });
+  } catch (err) {
+    console.error("Auth error:", err);
+    res.status(401).json({ error: "Unauthorized" });
   }
 });
 
-// Update User
-app.put("/users/:id", async (req, res) => {
-  try {
-    const { email, name } = req.body;
-
-    const updatedUser = await prisma.user.update({
-      where: { id: Number(req.params.id) },
-      data: { email, name },
-    });
-
-    res.json(updatedUser);
-  } catch (error) {
-    console.error("❌ Error updating user:", error);
-    res.status(500).json({ error: "Failed to update user" });
-  }
-});
-
-// Delete User
-app.delete("/users/:id", async (req, res) => {
-  try {
-    await prisma.user.delete({
-      where: { id: Number(req.params.id) },
-    });
-
-    res.json({ message: "User deleted successfully" });
-  } catch (error) {
-    console.error("❌ Error deleting user:", error);
-    res.status(500).json({ error: "Failed to delete user" });
-  }
-});
-
-/**
- * ===============================
- * RATINGS ROUTES
- * ===============================
- */
-
-// Submit a rating (only for registered users)
-app.post("/ratings", async (req, res) => {
-  try {
-    const { rideId, driverId, userId, score, comment } = req.body;
-
-    if (!rideId || !driverId || !userId || !score) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
-
-    const rating = await prisma.driverRating.create({
-      data: { rideId, driverId, userId, score, comment },
-    });
-
-    res.status(201).json(rating);
-  } catch (error) {
-    console.error("❌ Error submitting rating:", error);
-    res.status(500).json({ error: "Failed to submit rating" });
-  }
-});
-
-// Get all ratings for a driver + average score
-app.get("/drivers/:id/ratings", async (req, res) => {
-  try {
-    const driverId = parseInt(req.params.id);
-
-    const ratings = await prisma.driverRating.findMany({
-      where: { driverId },
-    });
-
-    const avgScore =
-      ratings.reduce((acc, r) => acc + r.score, 0) / (ratings.length || 1);
-
-    res.json({ ratings, averageScore: avgScore });
-  } catch (error) {
-    console.error("❌ Error fetching driver ratings:", error);
-    res.status(500).json({ error: "Failed to fetch driver ratings" });
-  }
-});
-
-/**
- * Start Server
- */
+// Start server
 app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
