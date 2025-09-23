@@ -84,3 +84,4 @@ enum RideStatus {
   COMPLETED
   CANCELLED
 }
+
