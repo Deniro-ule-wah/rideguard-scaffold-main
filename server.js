@@ -1,6 +1,9 @@
-const express = require("express");
-const prisma = require("./db"); // clean separation
-require("dotenv").config();
+// server.js
+import express from "express";
+import dotenv from "dotenv";
+import prisma from "./db.js"; // Prisma client (ESM import)
+
+dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -142,6 +145,8 @@ app.get("/drivers/:id/ratings", async (req, res) => {
  */
 app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
+});
+
 });
 
 
