@@ -18,8 +18,12 @@ app.get("/", (req, res) => {
 });
 
 /**
- * Get All Users
+ * ===============================
+ * USERS ROUTES
+ * ===============================
  */
+
+// Get All Users
 app.get("/users", async (req, res) => {
   try {
     const users = await prisma.user.findMany();
@@ -30,9 +34,7 @@ app.get("/users", async (req, res) => {
   }
 });
 
-/**
- * Create New User
- */
+// Create New User
 app.post("/users", async (req, res) => {
   try {
     const { email, name } = req.body;
@@ -52,9 +54,36 @@ app.post("/users", async (req, res) => {
   }
 });
 
-/**
- * Get User by ID
- */
+// Alias for Signup (frontend can POST /signup)
+app.post("/signup", async (req, res) => {
+  try {
+    const { email, name } = req.body;
+
+    if (!email || !name) {
+      return res.status(400).json({ error: "Name and email are required" });
+    }
+
+    // Prevent duplicate signup
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      return res.status(400).json({ error: "Email already registered" });
+    }
+
+    const newUser = await prisma.user.create({
+      data: { email, name },
+    });
+
+    res.status(201).json(newUser);
+  } catch (error) {
+    console.error("❌ Error during signup:", error);
+    res.status(500).json({ error: "Signup failed" });
+  }
+});
+
+// Get User by ID
 app.get("/users/:id", async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
@@ -72,9 +101,7 @@ app.get("/users/:id", async (req, res) => {
   }
 });
 
-/**
- * Update User
- */
+// Update User
 app.put("/users/:id", async (req, res) => {
   try {
     const { email, name } = req.body;
@@ -91,9 +118,7 @@ app.put("/users/:id", async (req, res) => {
   }
 });
 
-/**
- * Delete User
- */
+// Delete User
 app.delete("/users/:id", async (req, res) => {
   try {
     await prisma.user.delete({
@@ -108,16 +133,25 @@ app.delete("/users/:id", async (req, res) => {
 });
 
 /**
- * Ratings Routes
+ * ===============================
+ * RATINGS ROUTES
+ * ===============================
  */
+
 // Submit a rating (only for registered users)
 app.post("/ratings", async (req, res) => {
   try {
     const { rideId, driverId, userId, score, comment } = req.body;
+
+    if (!rideId || !driverId || !userId || !score) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
     const rating = await prisma.driverRating.create({
       data: { rideId, driverId, userId, score, comment },
     });
-    res.json(rating);
+
+    res.status(201).json(rating);
   } catch (error) {
     console.error("❌ Error submitting rating:", error);
     res.status(500).json({ error: "Failed to submit rating" });
@@ -128,11 +162,14 @@ app.post("/ratings", async (req, res) => {
 app.get("/drivers/:id/ratings", async (req, res) => {
   try {
     const driverId = parseInt(req.params.id);
+
     const ratings = await prisma.driverRating.findMany({
       where: { driverId },
     });
+
     const avgScore =
       ratings.reduce((acc, r) => acc + r.score, 0) / (ratings.length || 1);
+
     res.json({ ratings, averageScore: avgScore });
   } catch (error) {
     console.error("❌ Error fetching driver ratings:", error);
@@ -146,5 +183,3 @@ app.get("/drivers/:id/ratings", async (req, res) => {
 app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
 });
-
-
